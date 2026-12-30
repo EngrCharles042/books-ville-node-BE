@@ -202,7 +202,9 @@ export class BooksService {
     return { book: { [key]: dir } } as Prisma.TransactionOrderByWithRelationInput;
   }
 
-  private toResponse(book: Book): BookResponse {
+  private toResponse = (book: Book): BookResponse => BooksService.toResponseStatic(book);
+
+  static toResponseStatic(book: Book): BookResponse {
     return {
       id: book.id,
       dateCreated: book.dateCreated,

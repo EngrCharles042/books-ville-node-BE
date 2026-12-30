@@ -9,6 +9,7 @@ import { UsersModule } from './modules/users/users.module';
 import { BooksModule } from './modules/books/books.module';
 import { CartModule } from './modules/cart/cart.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { TransactionsModule } from './modules/transactions/transactions.module';
     BooksModule,
     CartModule,
     TransactionsModule,
+    ReviewsModule,
     HealthModule,
   ],
 })

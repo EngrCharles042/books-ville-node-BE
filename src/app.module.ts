@@ -10,6 +10,9 @@ import { BooksModule } from './modules/books/books.module';
 import { CartModule } from './modules/cart/cart.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
+import { SuggestionsModule } from './modules/suggestions/suggestions.module';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -23,6 +26,9 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
     CartModule,
     TransactionsModule,
     ReviewsModule,
+    SuggestionsModule,
+    SubscriptionsModule,
+    NotificationsModule,
     HealthModule,
   ],
 })

@@ -1,0 +1,221 @@
+// Books Ville - Prisma schema
+// Ports the JPA model in books-ville-BE/BooksVille/src/main/java/booksville/entities/model.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum OrderStatus {
+  PENDING
+  COMPLETED
+}
+
+enum TransactStatus {
+  CONFIRMED
+  COMPLETED
+  DECLINED
+  REFUND
+  PENDING
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum Genre {
+  FANTASY
+  NON_FICTION
+  ADVENTURE
+  ROMANCE
+  HORROR
+  MUSICAL
+  SPIRITUAL
+}
+
+enum Budget {
+  LESS_THAN_5000
+  FIFTEEN_TO_TWENTY_THOUSAND
+  TWENTY_TO_TWENTY_FIVE_THOUSAND
+  GREATER_THAN_TWENTY_FIVE_THOUSAND
+}
+
+model User {
+  id             Int             @id @default(autoincrement())
+  firstName      String?
+  lastName       String?
+  email          String          @unique
+  password       String?
+  phoneNumber    String?
+  profilePicture String?
+  role           Role            @default(USER)
+  isVerified     Boolean         @default(false)
+  dateCreated    DateTime        @default(now())
+  dateModified   DateTime        @updatedAt
+
+  transactions   Transaction[]
+  savedBooks     SavedBook[]
+  cartItems      CartItem[]
+  reviews        Review[]
+  subscription   Subscription?
+  suggestions    Suggestion[]
+  orders         Order[]
+
+  @@map("users_table")
+}
+
+model Book {
+  id            Int           @id @default(autoincrement())
+  author        String?
+  bookTitle     String?
+  genre         String?
+  description   String?       @db.VarChar(2500)
+  bookCover     String?
+  bookData      Bytes?
+  price         Decimal?      @db.Decimal(12, 2)
+  hidden        Boolean       @default(false)
+  dateCreated   DateTime      @default(now())
+  dateModified  DateTime      @updatedAt
+
+  transactions  Transaction[]
+  savedBooks    SavedBook[]
+  cartItems     CartItem[]
+  suggestion    Suggestion?
+  reviews       Review[]
+
+  @@map("book_entity")
+}
+
+model CartItem {
+  id           Int      @id @default(autoincrement())
+  dateCreated  DateTime @default(now())
+  dateModified DateTime @updatedAt
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId Int
+  book   Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([bookId])
+  @@map("cart")
+}
+
+model Order {
+  id            Int          @id @default(autoincrement())
+  orderNum      String?      @db.VarChar(22)
+  deliveryCost  String?
+  status        OrderStatus?
+  dateCreated   DateTime     @default(now())
+  dateModified  DateTime     @updatedAt
+
+  userId        Int
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionId Int?         @unique
+  transaction   Transaction? @relation(fields: [transactionId], references: [id])
+
+  @@map("order_table")
+}
+
+model Transaction {
+  id           Int             @id @default(autoincrement())
+  amount       Decimal?        @db.Decimal(12, 2)
+  status       String?
+  referenceId  String?         @db.VarChar(20)
+  dateCreated  DateTime        @default(now())
+  dateModified DateTime        @updatedAt
+
+  bookId       Int
+  book         Book            @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  userId       Int
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  order        Order?
+
+  @@index([userId])
+  @@index([bookId])
+  @@map("transaction_table")
+}
+
+model Subscription {
+  id           Int      @id @default(autoincrement())
+  subscription String?
+  dateCreated  DateTime @default(now())
+  dateModified DateTime @updatedAt
+
+  userId Int   @unique
+  user   User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscription")
+}
+
+model Review {
+  id           Int      @id @default(autoincrement())
+  rating       Int
+  review       String?  @db.Text
+  dateCreated  DateTime @default(now())
+  dateModified DateTime @updatedAt
+
+  bookId Int
+  book   Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([bookId])
+  @@index([userId])
+  @@map("ratings_table")
+}
+
+model SavedBook {
+  id           Int      @id @default(autoincrement())
+  dateCreated  DateTime @default(now())
+  dateModified DateTime @updatedAt
+
+  bookId Int
+  book   Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+  @@map("saved_books")
+}
+
+model Suggestion {
+  id           Int      @id @default(autoincrement())
+  love         Boolean  @default(false)
+  sex          Boolean  @default(false)
+  romance      Boolean  @default(false)
+  faith        Boolean  @default(false)
+  business     Boolean  @default(false)
+  politics     Boolean  @default(false)
+  travels      Boolean  @default(false)
+  dateCreated  DateTime @default(now())
+  dateModified DateTime @updatedAt
+
+  bookId Int?  @unique
+  book   Book? @relation(fields: [bookId], references: [id])
+  userId Int
+  user   User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("suggestion_table")
+}
+
+model Notification {
+  id           Int      @id @default(autoincrement())
+  genre        String?
+  message      String?
+  dateCreated  DateTime @default(now())
+  dateModified DateTime @updatedAt
+
+  @@map("notification")
+}

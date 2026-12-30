@@ -7,6 +7,8 @@ import { MailModule } from './modules/mail/mail.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { BooksModule } from './modules/books/books.module';
+import { CartModule } from './modules/cart/cart.module';
+import { TransactionsModule } from './modules/transactions/transactions.module';
 
 @Module({
   imports: [
@@ -17,6 +19,8 @@ import { BooksModule } from './modules/books/books.module';
     AuthModule,
     UsersModule,
     BooksModule,
+    CartModule,
+    TransactionsModule,
     HealthModule,
   ],
 })

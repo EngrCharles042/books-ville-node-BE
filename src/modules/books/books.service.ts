@@ -1,10 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Book, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ApiResponse } from '../../common/dto/api-response.dto';
 import { buildPage, PageQueryDto, PageResult } from '../../common/dto/page-query.dto';
 import { EditBookDto } from './dto/edit-book.dto';
 import { GenreFilterDto } from './dto/genre-filter.dto';
+import { AddBookDto } from './dto/add-book.dto';
+import { CloudinaryService } from '../uploads/cloudinary.service';
+import { compressBookData, decompressBookData } from '../../common/utils/book-data.util';
+import { AuthUser } from '../../common/decorators/current-user.decorator';
 
 export interface BookResponse {
   id: number;
@@ -22,7 +26,65 @@ export interface BookResponse {
 
 @Injectable()
 export class BooksService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cloudinary: CloudinaryService,
+  ) {}
+
+  async addBook(dto: AddBookDto, cover: Express.Multer.File, bookFile: Express.Multer.File): Promise<ApiResponse<BookResponse>> {
+    if (!cover) throw new NotFoundException('bookCover is required');
+    if (!bookFile) throw new NotFoundException('bookFile is required');
+
+    const duplicate = await this.prisma.book.findFirst({
+      where: { bookTitle: dto.bookTitle, author: dto.author },
+    });
+    if (duplicate) throw new ForbiddenException('Book Already Exist');
+
+    const bookCoverUrl = await this.cloudinary.uploadBuffer(cover.buffer, 'books-ville/covers');
+    const compressed = compressBookData(bookFile.buffer);
+
+    const created = await this.prisma.book.create({
+      data: {
+        author: dto.author,
+        bookTitle: dto.bookTitle,
+        genre: dto.genre,
+        description: dto.description,
+        price: dto.price as unknown as Prisma.Decimal,
+        bookCover: bookCoverUrl,
+        bookData: compressed,
+        hidden: false,
+      },
+    });
+
+    await this.prisma.notification.upsert({
+      where: { id: 1 },
+      create: {
+        id: 1,
+        genre: created.genre,
+        message: `New Book: ${created.bookTitle}, with genre - ${created.genre} have been added to the store`,
+      },
+      update: {
+        genre: created.genre,
+        message: `New Book: ${created.bookTitle}, with genre - ${created.genre} have been added to the store`,
+      },
+    });
+
+    return new ApiResponse('success', BooksService.toResponseStatic(created));
+  }
+
+  async downloadBook(user: AuthUser, bookId: number): Promise<Buffer> {
+    const dbUser = await this.prisma.user.findUnique({ where: { id: user.id } });
+    if (!dbUser) throw new NotFoundException('User Not Found');
+    if (!dbUser.isVerified) throw new ForbiddenException('Email Not Verified');
+
+    const book = await this.prisma.book.findUnique({ where: { id: bookId } });
+    if (!book || !book.bookData) throw new NotFoundException('Book Not Found');
+
+    const tx = await this.prisma.transaction.findFirst({ where: { userId: user.id, bookId } });
+    if (!tx) throw new ForbiddenException('No completed transaction found. Please make a payment to download the book.');
+
+    return decompressBookData(Buffer.from(book.bookData));
+  }
 
   async findAllList(): Promise<ApiResponse<BookResponse[]>> {
     const books = await this.prisma.book.findMany({ orderBy: { dateCreated: 'asc' } });

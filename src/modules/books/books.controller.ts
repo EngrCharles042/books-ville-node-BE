@@ -3,19 +3,27 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   Put,
   Query,
+  Res,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { BooksService } from './books.service';
 import { EditBookDto } from './dto/edit-book.dto';
 import { GenreFilterDto } from './dto/genre-filter.dto';
+import { AddBookDto } from './dto/add-book.dto';
 import { PageQueryDto, SearchPageQueryDto } from '../../common/dto/page-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -114,5 +122,35 @@ export class BooksController {
   @Roles('ADMIN')
   toggleHide(@Param('bookId', ParseIntPipe) bookId: number) {
     return this.books.toggleHide(bookId);
+  }
+
+  @Post('add-book')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'bookCover', maxCount: 1 },
+      { name: 'bookFile', maxCount: 1 },
+    ]),
+  )
+  addBook(
+    @Body() dto: AddBookDto,
+    @UploadedFiles() files: { bookCover?: Express.Multer.File[]; bookFile?: Express.Multer.File[] },
+  ) {
+    return this.books.addBook(dto, files.bookCover?.[0] as Express.Multer.File, files.bookFile?.[0] as Express.Multer.File);
+  }
+
+  @Get('download')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Header('Content-Type', 'application/pdf')
+  async download(
+    @CurrentUser() user: AuthUser,
+    @Query('book_id', ParseIntPipe) bookId: number,
+    @Res() res: Response,
+  ) {
+    const data = await this.books.downloadBook(user, bookId);
+    res.send(data);
   }
 }

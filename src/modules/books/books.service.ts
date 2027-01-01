@@ -73,15 +73,26 @@ export class BooksService {
   }
 
   async downloadBook(user: AuthUser, bookId: number): Promise<Buffer> {
-    const dbUser = await this.prisma.user.findUnique({ where: { id: user.id } });
+    const dbUser = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      include: { subscription: true },
+    });
     if (!dbUser) throw new NotFoundException('User Not Found');
     if (!dbUser.isVerified) throw new ForbiddenException('Email Not Verified');
 
     const book = await this.prisma.book.findUnique({ where: { id: bookId } });
-    if (!book || !book.bookData) throw new NotFoundException('Book Not Found');
+    if (!book) throw new NotFoundException('Book Not Found');
+    if (!book.bookData) throw new NotFoundException('Book file has not been uploaded');
 
-    const tx = await this.prisma.transaction.findFirst({ where: { userId: user.id, bookId } });
-    if (!tx) throw new ForbiddenException('No completed transaction found. Please make a payment to download the book.');
+    const hasVoracious = dbUser.subscription?.subscription === 'VORACIOUS';
+    const isFree = Number(book.price ?? 0) === 0;
+    const tx = hasVoracious || isFree
+      ? null
+      : await this.prisma.transaction.findFirst({ where: { userId: user.id, bookId } });
+
+    if (!hasVoracious && !isFree && !tx) {
+      throw new ForbiddenException('No completed transaction found. Please make a payment to download the book.');
+    }
 
     return decompressBookData(Buffer.from(book.bookData));
   }

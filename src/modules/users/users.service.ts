@@ -5,6 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ApiResponse } from '../../common/dto/api-response.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { CloudinaryService } from '../uploads/cloudinary.service';
 
 export interface UserProfileResponse {
   id: number;
@@ -17,7 +18,10 @@ export interface UserProfileResponse {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cloudinary: CloudinaryService,
+  ) {}
 
   async getProfile(userId: number): Promise<ApiResponse<UserProfileResponse>> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
@@ -35,6 +39,16 @@ export class UsersService {
       },
     });
     return new ApiResponse('update successful');
+  }
+
+  async updateProfilePicture(userId: number, file: Express.Multer.File): Promise<ApiResponse<string>> {
+    if (!file?.buffer) throw new BadRequestException('No file uploaded');
+    const url = await this.cloudinary.uploadBuffer(file.buffer, 'books-ville/profile-pics');
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { profilePicture: url },
+    });
+    return new ApiResponse('Profile picture updated', url);
   }
 
   async changePassword(userId: number, dto: ChangePasswordDto): Promise<ApiResponse<string>> {

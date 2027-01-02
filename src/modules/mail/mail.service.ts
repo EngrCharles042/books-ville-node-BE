@@ -1,29 +1,39 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
 const LOGO = 'https://res.cloudinary.com/dpfqbb9pl/image/upload/v1708720135/gender_neutral_avatar_ruxcpg.jpg';
 
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
-  private readonly transporter: nodemailer.Transporter;
   private readonly from: string;
+  private readonly resend: Resend | null;
+  private readonly transporter: nodemailer.Transporter | null;
 
   constructor(private readonly config: ConfigService) {
-    const port = Number(this.config.get<string>('MAIL_PORT', '587'));
-    const secureEnv = this.config.get<string>('MAIL_SECURE');
-    const secure = secureEnv ? secureEnv === 'true' : port === 465;
-    this.transporter = nodemailer.createTransport({
-      host: this.config.get<string>('MAIL_HOST', 'smtp.gmail.com'),
-      port,
-      secure,
-      auth: {
-        user: this.config.get<string>('MAIL_USER'),
-        pass: this.config.get<string>('MAIL_PASSWORD'),
-      },
-    });
-    this.from = this.config.get<string>('MAIL_FROM', 'Books Ville <noreply@example.com>') as string;
+    this.from = this.config.get<string>('MAIL_FROM', 'Books Ville <onboarding@resend.dev>') as string;
+
+    const resendKey = this.config.get<string>('RESEND_API_KEY');
+    if (resendKey) {
+      this.resend = new Resend(resendKey);
+      this.transporter = null;
+    } else {
+      const port = Number(this.config.get<string>('MAIL_PORT', '587'));
+      const secureEnv = this.config.get<string>('MAIL_SECURE');
+      const secure = secureEnv ? secureEnv === 'true' : port === 465;
+      this.transporter = nodemailer.createTransport({
+        host: this.config.get<string>('MAIL_HOST', 'smtp.gmail.com'),
+        port,
+        secure,
+        auth: {
+          user: this.config.get<string>('MAIL_USER'),
+          pass: this.config.get<string>('MAIL_PASSWORD'),
+        },
+      });
+      this.resend = null;
+    }
   }
 
   async sendVerificationEmail(to: string, firstName: string, verifyUrl: string): Promise<void> {
@@ -50,7 +60,14 @@ export class MailService {
 
   private async send(to: string, subject: string, html: string): Promise<void> {
     try {
-      await this.transporter.sendMail({ from: this.from, to, subject, html });
+      if (this.resend) {
+        const { error } = await this.resend.emails.send({ from: this.from, to, subject, html });
+        if (error) throw new Error(`${error.name}: ${error.message}`);
+      } else if (this.transporter) {
+        await this.transporter.sendMail({ from: this.from, to, subject, html });
+      } else {
+        throw new Error('No mail transport configured');
+      }
     } catch (err) {
       this.logger.error(`Failed to send mail to ${to}: ${(err as Error).message}`);
       throw err;

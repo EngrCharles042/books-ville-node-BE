@@ -16,14 +16,10 @@ services:
         value: api/v1
       - key: JWT_EXPIRES_IN
         value: 7d
-      - key: MAIL_HOST
-        value: smtp.gmail.com
-      - key: MAIL_PORT
-        value: 465
-      - key: MAIL_SECURE
-        value: true
       - key: MAIL_FROM
-        value: Books Ville <noreply@example.com>
+        value: Books Ville <onboarding@resend.dev>
+      - key: RESEND_API_KEY
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
@@ -47,8 +43,4 @@ services:
       - key: CLOUDINARY_API_KEY
         sync: false
       - key: CLOUDINARY_API_SECRET
-        sync: false
-      - key: MAIL_USER
-        sync: false
-      - key: MAIL_PASSWORD
         sync: false

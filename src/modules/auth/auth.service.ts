@@ -165,6 +165,15 @@ export class AuthService {
     return new ApiResponse('Password Changed Successfully');
   }
 
+  async resendVerification(email: string): Promise<ApiResponse<string>> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) throw new BadRequestException('No account found for that email');
+    if (user.isVerified) return new ApiResponse('Account already verified. Please log in.');
+
+    await this.sendVerificationEmailSafe(user);
+    return new ApiResponse('Verification email resent. Please check your inbox.');
+  }
+
   async verifyEmailToken(token: string): Promise<{ status: 'valid' | 'expired' | 'invalid' | 'alreadyVerified'; firstName: string }> {
     let payload: JwtPayload;
     try {

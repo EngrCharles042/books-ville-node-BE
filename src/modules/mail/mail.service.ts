@@ -11,10 +11,13 @@ export class MailService {
   private readonly from: string;
 
   constructor(private readonly config: ConfigService) {
+    const port = Number(this.config.get<string>('MAIL_PORT', '587'));
+    const secureEnv = this.config.get<string>('MAIL_SECURE');
+    const secure = secureEnv ? secureEnv === 'true' : port === 465;
     this.transporter = nodemailer.createTransport({
       host: this.config.get<string>('MAIL_HOST', 'smtp.gmail.com'),
-      port: Number(this.config.get<string>('MAIL_PORT', '587')),
-      secure: false,
+      port,
+      secure,
       auth: {
         user: this.config.get<string>('MAIL_USER'),
         pass: this.config.get<string>('MAIL_PASSWORD'),

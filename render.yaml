@@ -19,7 +19,9 @@ services:
       - key: MAIL_HOST
         value: smtp.gmail.com
       - key: MAIL_PORT
-        value: 587
+        value: 465
+      - key: MAIL_SECURE
+        value: true
       - key: MAIL_FROM
         value: Books Ville <noreply@example.com>
       - key: DATABASE_URL
